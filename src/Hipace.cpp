@@ -757,10 +757,6 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
 
     // prepare/initialize fields
     if (islice_field >= 0) {
-        for (int lev=0; lev<current_N_level; ++lev) {
-            m_fields.InitializeSlices(lev, islice_field, m_3D_geom);
-        }
-
         // write laser aabs into fields MultiFab
         m_multi_laser.UpdateLaserAabs(islice_field, current_N_level, m_fields, m_3D_geom);
 
@@ -978,6 +974,12 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
 
     if (islice_helm >= 0) {
         m_helmholtz.ShiftHelmholtzSlices(islice_helm);
+    }
+
+    if (islice_field >= 0) {
+        for (int lev=0; lev<current_N_level; ++lev) {
+            m_fields.InitializeSlices(lev, islice_field-1, m_3D_geom);
+        }
     }
 }
 

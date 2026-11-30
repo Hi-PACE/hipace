@@ -520,8 +520,7 @@ InitBeamFixedWeightPDF3D ()
 
         if (m_peak_density_is_specified) {
             max_density = std::max(max_density, local_weight
-                / (geom.CellSize(2) / m_pdf_ref_ratio * m_pdf_pos_func[2](zmid)
-                * m_pdf_pos_func[3](zmid) * 2._rt*MathConst::pi)
+                / (dz * m_pdf_pos_func[2](zmid) * m_pdf_pos_func[3](zmid) * 2._rt*MathConst::pi)
             );
         }
 
