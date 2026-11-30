@@ -81,7 +81,7 @@ Fields::AllocData (
             // rho is plasma-only if used
 
             int isl = WhichSlice::Next;
-            Comps[isl].multi_emplace(N_Comps, "jx_beam", "jy_beam");
+            // Comps[isl].multi_emplace(N_Comps, "jx_beam", "jy_beam");
             if (Hipace::m_depos_order_z == 2) {
                 Comps[isl].multi_emplace(N_Comps, "jx", "jy", "Ez");
             }
@@ -140,6 +140,9 @@ Fields::AllocData (
             if (Hipace::m_depos_order_z == 2) {
                 Comps[isl].multi_emplace(N_Comps, "Ez");
             }
+
+            isl = WhichSlice::Previous2;
+            Comps[isl].multi_emplace(N_Comps, "jx_beam", "jy_beam");
 
             isl = WhichSlice::RhomJzIons;
             if (m_any_neutral_background) {
@@ -683,8 +686,8 @@ Fields::InitializeSlices (int lev, int islice, const amrex::Vector<amrex::Geomet
         // jx, jy, jx_beam and jy_beam on WhichSlice::This:
         // shifted from the previous WhichSlice::Next
         // with jx and jy initially set to jx_beam and jy_beam
-        setVal(0., lev, WhichSlice::This, "chi", "Sy", "Sx", "ExmBy", "EypBx", "jz_beam", "rhomjz");
-        setVal(0., lev, WhichSlice::Next, "jx_beam", "jy_beam");
+        setVal(0., lev, WhichSlice::This, "chi", "Sy", "Sx", "ExmBy", "EypBx", "jx", "jy",
+            "jx_beam", "jy_beam", "jz_beam", "rhomjz");
         if (Hipace::m_do_beam_jz_minus_rho) {
             setVal(0., lev, WhichSlice::This, "rhomjz_beam");
         }
@@ -748,9 +751,8 @@ Fields::ShiftSlices (int lev)
 
     // only shift the slices that are allocated
     if (explicit_solve) {
+        shift(lev, WhichSlice::Previous2, WhichSlice::Previous, "jx_beam", "jy_beam");
         shift(lev, WhichSlice::Previous, WhichSlice::This, "jx_beam", "jy_beam");
-        duplicate(lev, WhichSlice::This, {"jx_beam", "jy_beam", "jx"     , "jy"     },
-                       WhichSlice::Next, {"jx_beam", "jy_beam", "jx_beam", "jy_beam"});
     } else {
         shift(lev, WhichSlice::PCPrevIter, WhichSlice::Previous, "Bx", "By");
         shift(lev, WhichSlice::Previous, WhichSlice::This, "Bx", "By", "jx", "jy");
@@ -769,6 +771,8 @@ Fields::AddRhoIons (const int lev)
     if (Hipace::m_deposit_rho) {
         add(lev, WhichSlice::This, {"rho"}, WhichSlice::RhomJzIons, {"rhomjz"});
     }
+    add(lev, WhichSlice::This, {"jx"     , "jy"     },
+             WhichSlice::This, {"jx_beam", "jy_beam"});
 }
 
 /** \brief Sets non zero Dirichlet Boundary conditions in RHS which is the source of the Poisson

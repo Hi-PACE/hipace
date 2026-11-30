@@ -785,7 +785,8 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
 
             // deposit jz_beam and maybe rhomjz of the beam on This slice
             m_multi_beam.DepositCurrentSlice(m_fields, m_3D_geom, lev, is_first_step,
-                false, true, m_do_beam_jz_minus_rho, WhichSlice::This, WhichBeamSlice::This);
+                m_do_beam_jx_jy_deposition, true, m_do_beam_jz_minus_rho,
+                WhichSlice::This, WhichBeamSlice::This);
         } else {
             if (islice_field >= 0) {
                 // deposit jx jy jz (maybe chi) and rhomjz
@@ -853,10 +854,6 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
             // [Wang, T. et al. Phys. Rev. Accel. Beams 25, 104603 (2022)],
             // it is implemented in the WAND-PIC quasistatic PIC code.
 
-            // deposit jx_beam and jy_beam in the Next slice
-            m_multi_beam.DepositCurrentSlice(m_fields, m_3D_geom, lev, is_first_step,
-                m_do_beam_jx_jy_deposition, false, false, WhichSlice::Next, WhichBeamSlice::Next);
-
             if (islice_field >= 0) {
                 // Set Sx and Sy to beam contribution
                 InitializeSxSyWithBeam(lev);
@@ -869,6 +866,7 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
             }
         }
     } else {
+        amrex::Abort("use explicit solver");
         if (islice_field >= 0) {
             // Solves Bx and By in the current slice and modifies the force terms of the plasma particles
             PredictorCorrectorLoopToSolveBxBy(islice_field, current_N_level, is_first_step);
@@ -986,6 +984,7 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
 void
 Hipace::CalculateEzNext (const int current_N_level, const bool is_first_step)
 {
+    amrex::Abort("no jx_beam on next slice");
     if (m_N_level > 1) {
         // tag to next slice for deposition
         m_multi_plasma.TagByLevel(current_N_level, m_3D_geom);
@@ -1057,11 +1056,13 @@ Hipace::InitializeSxSyWithBeam (const int lev)
 
         const int Sx = Comps[WhichSlice::This]["Sx"];
         const int Sy = Comps[WhichSlice::This]["Sy"];
-        const int next_jxb = Comps[WhichSlice::Next]["jx_beam"];
-        const int next_jyb = Comps[WhichSlice::Next]["jy_beam"];
+        const int this_jxb = Comps[WhichSlice::This]["jx_beam"];
+        const int this_jyb = Comps[WhichSlice::This]["jy_beam"];
         const int      jzb = Comps[WhichSlice::This]["jz_beam"];
         const int prev_jxb = Comps[WhichSlice::Previous]["jx_beam"];
         const int prev_jyb = Comps[WhichSlice::Previous]["jy_beam"];
+        const int prev2_jxb = Comps[WhichSlice::Previous2]["jx_beam"];
+        const int prev2_jyb = Comps[WhichSlice::Previous2]["jy_beam"];
 
         const amrex::Real mu0 = m_phys_const.mu0;
 
@@ -1070,8 +1071,17 @@ Hipace::InitializeSxSyWithBeam (const int lev)
             {
                 const amrex::Real dx_jzb = (arr(i+1,j,jzb)-arr(i-1,j,jzb))/(2._rt*dx);
                 const amrex::Real dy_jzb = (arr(i,j+1,jzb)-arr(i,j-1,jzb))/(2._rt*dy);
-                const amrex::Real dz_jxb = (arr(i,j,prev_jxb)-arr(i,j,next_jxb))/(2._rt*dz);
-                const amrex::Real dz_jyb = (arr(i,j,prev_jyb)-arr(i,j,next_jyb))/(2._rt*dz);
+
+                const amrex::Real dz_jxb = (
+                    arr(i,j,this_jxb) * amrex::Real(-3./2.)
+                    + arr(i,j,prev_jxb) * amrex::Real(2.)
+                    + arr(i,j,prev2_jxb) * amrex::Real(-1./2.)
+                )/dz;
+                const amrex::Real dz_jyb = (
+                    arr(i,j,this_jyb) * amrex::Real(-3./2.)
+                    + arr(i,j,prev_jyb) * amrex::Real(2.)
+                    + arr(i,j,prev2_jyb) * amrex::Real(-1./2.)
+                )/dz;
 
                 // calculate contribution to Sx and Sy by all beams (same as with PC solver)
                 // sy, to compute Bx
