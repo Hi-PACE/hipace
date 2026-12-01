@@ -889,7 +889,9 @@ Hipace::SolveOneSlice (int islice, int step, bool is_first_step, bool is_last_st
     }
 
     // get beam diagnostics after SALAME but before beam push
-    m_multi_beam.InSituComputeDiags(step, islice, m_physical_time, is_last_step);
+    m_multi_beam.InSituComputeDiags(step,
+        islice_field>=0 ? islice_field : islice_helm/m_zaxis.m_helm_ref_ratio,
+        m_physical_time, is_last_step);
 
     if (islice_field >= 0) {
         // get field insitu diagnostics after all fields are computed & SALAME

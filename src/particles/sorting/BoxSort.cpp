@@ -13,14 +13,17 @@
 #include <AMReX_ParticleTransformation.H>
 
 void BoxSorter::sortParticlesByBox (const amrex::Real * z_array, const index_type num_particles,
-                                    const bool init_on_cpu, const amrex::Geometry& a_geom)
+                                    const bool init_on_cpu, const amrex::Geometry&)
 {
     HIPACE_PROFILE("sortBeamParticlesByBox()");
 
     m_box_permutations.setArena(
         init_on_cpu ? amrex::The_Pinned_Arena() : amrex::The_Arena());
 
-    int num_boxes = a_geom.Domain().length(2);
+    // Extract box properties
+    const auto zaxis = Hipace::m_zaxis;
+
+    int num_boxes = zaxis.m_total_num_slices;
     m_box_counts_cpu.resize(num_boxes+1);
     m_box_offsets_cpu.resize(num_boxes+1);
     m_box_permutations.resize(num_particles);
@@ -30,9 +33,6 @@ void BoxSorter::sortParticlesByBox (const amrex::Real * z_array, const index_typ
 
     auto p_box_counts = box_counts.dataPtr();
     auto p_permutations = m_box_permutations.dataPtr();
-
-    // Extract box properties
-    const auto zaxis = Hipace::m_zaxis;
 
     amrex::ParallelFor(num_particles,
         [=] AMREX_GPU_DEVICE (const index_type i) {
