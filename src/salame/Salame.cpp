@@ -17,6 +17,7 @@ SalameModule (Hipace* hipace, const int n_iter, const bool do_advance, int& last
               const int islice, const amrex::Real relative_tolerance)
 {
     HIPACE_PROFILE("SalameModule()");
+    amrex::Abort("cannot use salame with this version of hipace");
 
     // always use the Ez field from before SALAME has started to avoid buildup of small errors
     if (islice + 1 != last_islice) {

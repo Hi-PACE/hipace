@@ -27,7 +27,7 @@ class Helmholtz;
 
 /** \brief describes which slice with respect to the currently calculated is used */
 struct WhichSlice {
-    enum slice { Next=0, This, Previous, RhomJzIons, Salame, PCIter, PCPrevIter, N };
+    enum slice { Next=0, This, Previous, Previous2, RhomJzIons, Salame, PCIter, PCPrevIter, N };
 };
 
 struct assert_map : std::map<std::string, int> {
