@@ -208,10 +208,8 @@ private:
     AnyFFT m_backward_fft;
     /** work area for both FFT plans */
     amrex::Gpu::DeviceVector<char> m_fft_work_area;
-    /** Complex FAB to store the solution (e.g. helmholtz envelope on current slice) */
-    SpectralFieldLoc m_sol;
-    /** Complex FAB to store the RHS in position space */
-    SpectralFieldLoc m_rhs;
+    /** Complex FAB to store the RHS and solution (e.g. helmholtz envelope on current slice) */
+    SpectralFieldLoc m_rhs_sol;
     /** Complex FAB to store the RHS in Fourier space */
     SpectralFieldLoc m_rhs_fourier;
 

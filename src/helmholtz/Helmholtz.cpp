@@ -145,27 +145,32 @@ Helmholtz::InitData ()
         amrex::MFInfo().SetArena(amrex::The_Arena()));
     m_slices.setVal(0.0);
 
-    m_sol.resize(m_slice_box, 1, amrex::The_Arena());
-    m_rhs.resize(m_slice_box, 1, amrex::The_Arena());
-    m_rhs_fourier.resize(m_slice_box, 1, amrex::The_Arena());
-
     if (m_use_mg) {
         // Initialize Multigrid solver
         // need one ghost cell for 2^n-1 MG solve
-        m_mg_acoeff_real.resize(amrex::grow(m_slice_box, amrex::IntVect{1, 1, 0}), 1, amrex::The_Arena());
-        m_rhs_mg.resize(amrex::grow(m_slice_box, amrex::IntVect{1, 1, 0}), 2, amrex::The_Arena());
+        m_mg_acoeff_real.resize(amrex::grow(m_slice_box, amrex::IntVect{1, 1, 0}), 1,
+            amrex::The_Arena());
+        m_rhs_mg.resize(amrex::grow(m_slice_box, amrex::IntVect{1, 1, 0}), 2,
+            amrex::The_Arena());
     } else {
+        m_rhs_sol.resize(m_slice_box, 1, amrex::The_Arena());
+        m_rhs_fourier.resize(m_slice_box, 1, amrex::The_Arena());
+
         // Create FFT plans
         amrex::IntVect fft_size = m_slice_box.length();
 
-        std::size_t fwd_area = m_forward_fft.Initialize(FFTType::C2C_2D_fwd, fft_size[0], fft_size[1]);
-        std::size_t bkw_area = m_backward_fft.Initialize(FFTType::C2C_2D_bkw, fft_size[0], fft_size[1]);
+        std::size_t fwd_area = m_forward_fft.Initialize(FFTType::C2C_2D_fwd, fft_size[0],
+            fft_size[1]);
+        std::size_t bkw_area = m_backward_fft.Initialize(FFTType::C2C_2D_bkw, fft_size[0],
+            fft_size[1]);
 
         // Allocate work area for both FFTs
         m_fft_work_area.resize(std::max(fwd_area, bkw_area));
 
-        m_forward_fft.SetBuffers(m_rhs.dataPtr(), m_rhs_fourier.dataPtr(), m_fft_work_area.dataPtr());
-        m_backward_fft.SetBuffers(m_rhs_fourier.dataPtr(), m_sol.dataPtr(), m_fft_work_area.dataPtr());
+        m_forward_fft.SetBuffers(m_rhs_sol.dataPtr(), m_rhs_fourier.dataPtr(),
+            m_fft_work_area.dataPtr());
+        m_backward_fft.SetBuffers(m_rhs_fourier.dataPtr(), m_rhs_sol.dataPtr(),
+            m_fft_work_area.dataPtr());
     }
 
     if (m_insitu_period.isNonZero()) {
@@ -302,8 +307,7 @@ Helmholtz::AdvanceSliceFullWaveFFT (const amrex::Real dt, int step)
         // The right-hand side is computed and stored in rhs
         // Then rhs is Fourier-transformed into rhs_fourier, then multiplied by -1/(k**2+a)
         // rhs_fourier is FFT-back-transformed to sol, and sol is normalized and copied into np1j00.
-        Array3<Complex> sol_arr = m_sol.array();
-        Array3<Complex> rhs_arr = m_rhs.array();
+        Array3<Complex> rhs_sol_arr = m_rhs_sol.array();
         amrex::Array4<Complex> rhs_fourier_arr = m_rhs_fourier.array();
 
         Array3<amrex::Real> arr = m_slices.array(mfi);
@@ -372,7 +376,7 @@ Helmholtz::AdvanceSliceFullWaveFFT (const amrex::Real dt, int step)
                     rhs += 2._rt * phc.mu0 * c * dx_jz;
                 }
 
-                rhs_arr(i,j,0) = rhs;
+                rhs_sol_arr(i,j,0) = rhs;
             });
 
         // Transform rhs to Fourier space
@@ -406,7 +410,7 @@ Helmholtz::AdvanceSliceFullWaveFFT (const amrex::Real dt, int step)
             [=] AMREX_GPU_DEVICE(int i, int j, int) noexcept {
                 using namespace WhichHelmholtzSlice;
                 if (i>=imin && i<=imax && j>=jmin && j<=jmax) {
-                    arr(i, j, Ex_np1j00) = sol_arr(i,j,0).real() * inv_numPts;
+                    arr(i, j, Ex_np1j00) = rhs_sol_arr(i,j,0).real() * inv_numPts;
                 } else {
                     arr(i, j, Ex_np1j00) = 0._rt;
                 }
@@ -625,8 +629,7 @@ Helmholtz::AdvanceSliceFFTEnvelope (const amrex::Real dt, int step)
         // The right-hand side is computed and stored in rhs
         // Then rhs is Fourier-transformed into rhs_fourier, then multiplied by -1/(k**2+a)
         // rhs_fourier is FFT-back-transformed to sol, and sol is normalized and copied into np1j00.
-        Array3<Complex> sol_arr = m_sol.array();
-        Array3<Complex> rhs_arr = m_rhs.array();
+        Array3<Complex> rhs_sol_arr = m_rhs_sol.array();
         Array2<Complex> rhs_fourier_arr = m_rhs_fourier.array();
 
         Array3<amrex::Real> arr = m_slices.array(mfi);
@@ -684,7 +687,7 @@ Helmholtz::AdvanceSliceFFTEnvelope (const amrex::Real dt, int step)
                         + I*2._rt*k0/(c*dt) * anm1j00;
                 }
                 rhs += 2._rt * source; // usual factor of 2 from discr. of dzeta in lhs
-                rhs_arr(i,j,0) = rhs;
+                rhs_sol_arr(i,j,0) = rhs;
             });
 
         // Transform rhs to Fourier space
@@ -720,8 +723,8 @@ Helmholtz::AdvanceSliceFFTEnvelope (const amrex::Real dt, int step)
             [=] AMREX_GPU_DEVICE(int i, int j) noexcept {
                 using namespace WhichHelmholtzSlice;
                 if (i>=imin && i<=imax && j>=jmin && j<=jmax) {
-                    arr(i, j, Ex_np1j00) = sol_arr(i,j,0).real() * inv_numPts;
-                    arr(i, j, Ei_np1j00) = sol_arr(i,j,0).imag() * inv_numPts;
+                    arr(i, j, Ex_np1j00) = rhs_sol_arr(i,j,0).real() * inv_numPts;
+                    arr(i, j, Ei_np1j00) = rhs_sol_arr(i,j,0).imag() * inv_numPts;
                 } else {
                     arr(i, j, Ex_np1j00) = 0._rt;
                     arr(i, j, Ei_np1j00) = 0._rt;
