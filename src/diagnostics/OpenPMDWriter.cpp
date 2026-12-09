@@ -142,20 +142,18 @@ OpenPMDWriter::WriteDiagnostics (
         iteration.setTime(physical_time);
 
         for (auto& fd : diag_data) {
-            if (fd.m_has_output) {
-                switch (fd.m_base_diag_type) {
-                    case DiagnosticData::diag_type::field:
-                    case DiagnosticData::diag_type::laser:
-                    case DiagnosticData::diag_type::helmholtz:
-                    case DiagnosticData::diag_type::histogram:
-                        WriteFieldData(fd, multi_laser, iteration);
-                        break;
-                    case DiagnosticData::diag_type::beam:
-                    case DiagnosticData::diag_type::plasma_slice:
-                    case DiagnosticData::diag_type::particle_boundary:
-                        WriteParticleData(fd, iteration, beams, plasmas, geom);
-                        break;
-                }
+            switch (fd.m_base_diag_type) {
+                case DiagnosticData::diag_type::field:
+                case DiagnosticData::diag_type::laser:
+                case DiagnosticData::diag_type::helmholtz:
+                case DiagnosticData::diag_type::histogram:
+                    WriteFieldData(fd, multi_laser, iteration, fd.m_has_output);
+                    break;
+                case DiagnosticData::diag_type::beam:
+                case DiagnosticData::diag_type::plasma_slice:
+                case DiagnosticData::diag_type::particle_boundary:
+                    WriteParticleData(fd, iteration, beams, plasmas, geom, fd.m_has_output);
+                    break;
             }
         }
     }
@@ -169,7 +167,8 @@ OpenPMDWriter::WriteDiagnostics (
 
 void
 OpenPMDWriter::WriteFieldData (
-    const DiagnosticData& fd, const MultiLaser& multi_laser, openPMD::Iteration& iteration)
+    const DiagnosticData& fd, const MultiLaser& multi_laser, openPMD::Iteration& iteration,
+    bool do_output)
 {
     // todo: periodicity/boundary, field solver, particle pusher, etc.
     auto meshes = iteration.meshes;
@@ -226,8 +225,15 @@ OpenPMDWriter::WriteFieldData (
             openPMD::determineDatatype< std::complex<amrex::Real> >() :
             openPMD::determineDatatype< amrex::Real >();
         // set data type and global size of the simulation
-        openPMD::Dataset dataset(datatype, global_size);
-        field_comp.resetDataset(dataset);
+
+        if (do_output) {
+            openPMD::Dataset dataset(datatype, global_size);
+            field_comp.resetDataset(dataset);
+        } else {
+            openPMD::Dataset dataset(datatype, openPMD::Extent{0, 0, 0});
+            field_comp.resetDataset(dataset);
+            continue;
+        }
 
         switch (fd.m_base_diag_type) {
             case DiagnosticData::diag_type::field:
@@ -257,13 +263,14 @@ OpenPMDWriter::WriteFieldData (
 
 void
 OpenPMDWriter::WriteParticleData (DiagnosticData& fd, openPMD::Iteration& iteration,
-    const MultiBeam& beams, const MultiPlasma& plasmas, const amrex::Geometry& geom)
+    const MultiBeam& beams, const MultiPlasma& plasmas, const amrex::Geometry& geom, bool do_output)
 {
     for (amrex::Long i = 0; i < fd.m_species_names.size(); ++i) {
         const std::string& species_name = fd.m_species_names[i];
 
         openPMD::ParticleSpecies particle_species = iteration.particles[fd.m_comps_output[i]];
-        std::size_t np_total = static_cast<std::size_t>(fd.m_species_data[i].numParticles());
+        std::size_t np_total =
+            do_output ? static_cast<std::size_t>(fd.m_species_data[i].numParticles()) : 0;
 
         SetupAttributes(species_name, particle_species, np_total, beams, plasmas, geom,
             fd.m_base_diag_type == DiagnosticData::diag_type::plasma_slice);

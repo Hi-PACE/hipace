@@ -47,9 +47,10 @@ private:
      * \param[in] fd diagnostic data
      * \param[in] multi_laser multi laser to get the central wavelength
      * \param[in,out] iteration openPMD iteration to which the data is written
+     * \param[in] do_output actually write the output or only output a dummy dataset
      */
     void WriteFieldData (const DiagnosticData& fd, const MultiLaser& multi_laser,
-                         openPMD::Iteration& iteration);
+                         openPMD::Iteration& iteration, bool do_output);
 
     /** \brief writing openPMD particle data
      *
@@ -58,10 +59,11 @@ private:
      * \param[in] beams multi beam to get charge and mass
      * \param[in] plasmas multi plamsa to get charge and mass
      * \param[in] geom 3D Geometry of the simulation, to get the cell size
+     * \param[in] do_output actually write the output or only output a dummy dataset
      */
     void WriteParticleData (DiagnosticData& fd, openPMD::Iteration& iteration,
                             const MultiBeam& beams, const MultiPlasma& plasmas,
-                            const amrex::Geometry& geom);
+                            const amrex::Geometry& geom, bool do_output);
 
     /** \brief setup the openPMD parameters do dump particle data
      *
