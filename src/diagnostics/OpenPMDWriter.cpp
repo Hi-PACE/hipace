@@ -225,12 +225,11 @@ OpenPMDWriter::WriteFieldData (
             openPMD::determineDatatype< std::complex<amrex::Real> >() :
             openPMD::determineDatatype< amrex::Real >();
         // set data type and global size of the simulation
-
         if (do_output) {
             openPMD::Dataset dataset(datatype, global_size);
             field_comp.resetDataset(dataset);
         } else {
-            openPMD::Dataset dataset(datatype, openPMD::Extent{0, 0, 0});
+            openPMD::Dataset dataset(datatype, openPMD::Extent(global_size.size(), 0));
             field_comp.resetDataset(dataset);
             continue;
         }

@@ -683,7 +683,6 @@ Diagnostic::InitDiagnosticsStep (amrex::Vector<amrex::Geometry>& field_geom,
         switch (fd.m_base_diag_type) {
             case DiagnosticData::diag_type::field:
             case DiagnosticData::diag_type::helmholtz:
-
                 // real data
                 fd.m_geom_io = fd.m_realspace_geom;
                 if (fd.m_has_output) {
