@@ -546,6 +546,10 @@ Diagnostic::InitDiagnosticsStep (amrex::Vector<amrex::Geometry>& field_geom,
                                  MultiPlasma& plasmas, MultiBeam& beams, int output_step,
                                  amrex::Real output_time, bool is_last_step)
 {
+    for (auto& fd : m_diag_data) {
+        fd.m_has_output = hasOutput(fd, output_step, output_time, is_last_step);
+    }
+
     if (hasAnyOutput(output_step, output_time, is_last_step)) {
 #ifdef HIPACE_USE_OPENPMD
         m_openpmd_writer.InitDiagnostics();
@@ -567,8 +571,6 @@ Diagnostic::InitDiagnosticsStep (amrex::Vector<amrex::Geometry>& field_geom,
         {
             continue;
         }
-
-        fd.m_has_output = hasOutput(fd, output_step, output_time, is_last_step);
 
         amrex::Geometry geom;
 
@@ -740,8 +742,6 @@ Diagnostic::InitDiagnosticsStep (amrex::Vector<amrex::Geometry>& field_geom,
         {
             continue;
         }
-
-        fd.m_has_output = hasOutput(fd, output_step, output_time, is_last_step);
 
         const std::size_t num_species = fd.m_species_names.size();
 
